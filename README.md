@@ -87,10 +87,24 @@ concept, so this driver maps Saltcorn's Postgres-schema-based tenant model to
 | `session_secret` | `SALTCORN_SESSION_SECRET` | Session signing secret (optional; a random one is generated with a warning if unset). |
 | `multi_tenant` | `SALTCORN_MULTI_TENANT` | `"true"` to enable multi-tenancy. |
 | `file_store` | `SALTCORN_FILE_STORE` | Where uploaded files are stored. |
+| - | `SALTCORN_MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL` | `"true"` to let the driver fetch the server's RSA key over a connection without TLS (env var only). See below. |
 
 Environment variables are not auto-loaded - `source` them into your shell
 before running Saltcorn. When both a `DATABASE_URL` and discrete settings are
 present, `DATABASE_URL` wins.
+
+### `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`
+
+MySQL 8's default authentication (`caching_sha2_password`) sometimes needs the
+server's RSA public key, for example on the first login after the server
+starts. Since mysql2 3.26, the driver won't download that key over a
+connection without TLS, and connecting fails with this error.
+
+Connections over TLS don't need the key. Otherwise, set
+`SALTCORN_MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL=true`, or add
+`?allowPublicKeyRetrieval=true` to `DATABASE_URL`. Only do this on a network
+you trust: the key can't be verified, so anyone who can intercept the
+connection can substitute their own key and recover the password.
 
 ## Usage
 

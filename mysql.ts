@@ -198,6 +198,15 @@ const boolTypeCast = (field: any, next: () => any): any => {
   return next();
 };
 
+// mysql2 >= 3.26 won't fetch the server's RSA key (needed by MySQL 8's
+// caching_sha2_password) over a connection without TLS unless this is set.
+// Opt-in: an unverified key lets anyone on the network path recover the
+// password. Only added when set, as older mysql2 warns on unknown options.
+const keyRetrievalOptions = (): { allowPublicKeyRetrieval?: boolean } =>
+  /^(true|1)$/i.test(process.env.SALTCORN_MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL || "")
+    ? { allowPublicKeyRetrieval: true }
+    : {};
+
 const buildPool = (connectObj: any): Pool => {
   // DATABASE_URL takes priority over discrete host/user/password/database in
   // connect.ts's getConnectObject() (which deletes the discrete fields when
@@ -212,6 +221,7 @@ const buildPool = (connectObj: any): Pool => {
         }multipleStatements=true`,
         typeCast: boolTypeCast,
         timezone: "Z",
+        ...keyRetrievalOptions(),
       })
     : mysql.createPool({
         host: connectObj.host,
@@ -235,6 +245,7 @@ const buildPool = (connectObj: any): Pool => {
         // statements in one query() call, which pg/sqlite3 both tolerate -
         // mysql2 needs this explicitly enabled to match.
         multipleStatements: true,
+        ...keyRetrievalOptions(),
       });
   // Every query in this codebase double-quotes identifiers (as Postgres and
   // SQLite both do); ANSI_QUOTES makes MySQL accept that same syntax, so
@@ -1487,7 +1498,10 @@ export const getExpressSessionStore = (
   if (!sessionPool) {
     const connectObj = getConnectObject!();
     sessionPool = connectObj.connectionString
-      ? mysql.createPool(connectObj.connectionString)
+      ? mysql.createPool({
+          uri: connectObj.connectionString,
+          ...keyRetrievalOptions(),
+        })
       : mysql.createPool({
           host: connectObj.host,
           port: connectObj.port ? +connectObj.port : undefined,
@@ -1495,6 +1509,7 @@ export const getExpressSessionStore = (
           password: connectObj.password,
           database: connectObj.database || connectObj.default_schema,
           ssl: connectObj.ssl,
+          ...keyRetrievalOptions(),
         });
   }
   return new MySQLStore(

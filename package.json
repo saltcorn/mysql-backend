@@ -33,7 +33,7 @@
   ],
   "dependencies": {
     "csv-parse": "^7.0.1",
-    "mysql2": "^3.22.5"
+    "mysql2": "^3.26.0"
   },
   "peerDependencies": {
     "@saltcorn/db-common": ">=1.7.0-alpha.0"
